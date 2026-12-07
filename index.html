@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Night the Lighthouse Went Dark — a point &amp; click adventure</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#060a14;overflow:hidden}
+  body{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;color:#f3e9d2;
+       display:flex;flex-direction:column;height:100vh}
+  button{font-family:inherit;cursor:pointer}
+  /* ---------- top bar ---------- */
+  #topbar{height:46px;flex:0 0 46px;display:flex;align-items:center;gap:14px;padding:0 14px;
+    background:linear-gradient(180deg,#16233c,#0c1526);border-bottom:2px solid #c9973f;
+    box-shadow:0 2px 14px rgba(0,0,0,.6);z-index:30}
+  #topbar .title{font-size:17px;letter-spacing:.06em;color:#ffd98a;white-space:nowrap;
+    text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  #objective{flex:1;text-align:center;font-style:italic;font-size:14.5px;color:#cfe0f4;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #objective b{color:#ffd98a;font-style:normal}
+  .stat{font-size:13px;color:#9fb6d4;white-space:nowrap}
+  .stat b{color:#fff;font-size:15px}
+  .tbtn{background:linear-gradient(180deg,#2a3d5f,#1a2947);color:#ffe9bb;border:1px solid #c9973f;
+    border-radius:8px;padding:5px 12px;font-size:13px;letter-spacing:.03em;transition:all .15s}
+  .tbtn:hover{background:linear-gradient(180deg,#3a5480,#243a63);transform:translateY(-1px)}
+  .tbtn.on{background:linear-gradient(180deg,#c9973f,#9a6f24);color:#1c1206;font-weight:bold}
+  /* ---------- stage ---------- */
+  #stage{position:relative;flex:1;overflow:hidden;background:#0a1220;cursor:crosshair}
+  .scene{position:absolute;inset:0;width:100%;height:100%;display:none}
+  .scene.active{display:block}
+  .scene svg{width:100%;height:100%;display:block}
+  #vignette{position:absolute;inset:0;pointer-events:none;z-index:12;
+    background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(2,4,10,.55) 100%)}
+  #flash{position:absolute;inset:0;background:#dfeaff;opacity:0;pointer-events:none;z-index:13}
+  /* character */
+  #mara{position:absolute;z-index:10;width:118px;height:196px;margin-left:-59px;margin-top:-196px;
+    pointer-events:none;filter:drop-shadow(0 10px 8px rgba(0,0,0,.55));transition:none}
+  #mara .bob{width:100%;height:100%}
+  #mara.walking .bob{animation:bob .42s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translateY(0) rotate(-1.1deg)}to{transform:translateY(-7px) rotate(1.1deg)}}
+  #mara.flip svg{transform:scaleX(-1)}
+  /* hotspots */
+  .hotspot{position:absolute;z-index:11;transform:translate(-50%,-50%);background:none;border:none;
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px}
+  .hotspot .dot{width:17px;height:17px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 38% 35%,#fff6d8,#ffc94d 55%,#c97e12);
+    border:2px solid rgba(255,240,200,.95);
+    box-shadow:0 0 0 0 rgba(255,201,77,.75),0 0 16px 4px rgba(255,190,60,.75);
+    animation:pulse 1.9s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,201,77,.7),0 0 16px 4px rgba(255,190,60,.8)}
+    70%{box-shadow:0 0 0 15px rgba(255,201,77,0),0 0 16px 4px rgba(255,190,60,.55)}
+    100%{box-shadow:0 0 0 0 rgba(255,201,77,0),0 0 16px 4px rgba(255,190,60,.8)}}
+  .hotspot .chip{background:rgba(8,14,28,.82);border:1px solid rgba(255,201,77,.75);color:#ffe9bb;
+    font-size:12.5px;letter-spacing:.02em;padding:2px 9px;border-radius:20px;white-space:nowrap;
+    text-shadow:0 1px 3px #000;transition:all .15s}
+  .hotspot:hover .chip,.hotspot:focus-visible .chip{background:#c9973f;color:#1c1206;font-weight:bold;
+    transform:scale(1.1)}
+  .hotspot:hover .dot{transform:scale(1.3)}
+  .hotspot.done{opacity:.58}
+  .hotspot.done .dot{animation:none;background:radial-gradient(circle at 38% 35%,#e8f4ff,#8fb6d9 60%,#4a6f96)}
+  /* ---------- bottom bar ---------- */
+  #bottombar{flex:0 0 152px;display:flex;gap:0;background:linear-gradient(180deg,#101c31,#080f1e);
+    border-top:2px solid #c9973f;z-index:30}
+  #dialogue{flex:1;display:flex;gap:14px;padding:14px 18px;cursor:pointer;min-width:0;
+    background:radial-gradient(ellipse at 18% 0%,rgba(255,190,80,.10),transparent 55%)}
+  #portrait{flex:0 0 92px;width:92px;height:118px;border-radius:12px;overflow:hidden;
+    border:2px solid #c9973f;box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 0 0 2px #0c1526;
+    background:linear-gradient(180deg,#2a3d5f,#141f36)}
+  #portrait svg{width:100%;height:100%}
+  #dlg-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  #dlg-name{color:#ffd98a;font-size:14px;letter-spacing:.22em;font-weight:bold;margin-bottom:5px}
+  #dlg-text{font-size:19.5px;line-height:1.42;color:#fdf6e3;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+  #dlg-next{margin-top:auto;font-size:12px;color:#8fa8c8;letter-spacing:.08em}
+  #dlg-next .blink{animation:blink 1.2s steps(2) infinite;color:#ffd98a}
+  @keyframes blink{50%{opacity:.15}}
+  /* inventory */
+  #inv-wrap{flex:0 0 372px;border-left:1px solid rgba(201,151,63,.45);padding:10px 14px 8px;
+    background:linear-gradient(180deg,rgba(255,190,80,.05),transparent)}
+  #inv-label{font-size:11px;letter-spacing:.3em;color:#c9973f;margin-bottom:7px;display:flex;
+    justify-content:space-between}
+  #inv-label span:last-child{letter-spacing:.02em;color:#8fa8c8;text-transform:none}
+  #inventory{display:flex;gap:9px}
+  .slot{width:62px;height:62px;border-radius:12px;border:1.5px solid rgba(201,151,63,.5);
+    background:radial-gradient(circle at 50% 32%,#22365a,#101c31 75%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    color:#ffe9bb;transition:all .15s;position:relative}
+  .slot svg{width:36px;height:36px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  .slot .nm{font-size:9.5px;letter-spacing:.02em;color:#cfe0f4;line-height:1}
+  .slot.empty{opacity:.35;border-style:dashed}
+  .slot.filled:hover{transform:translateY(-3px);border-color:#ffd98a}
+  .slot.selected{border-color:#ffd98a;background:radial-gradient(circle at 50% 32%,#7a5a1c,#3d2c0c 78%);
+    box-shadow:0 0 14px rgba(255,201,77,.65);transform:translateY(-3px)}
+  #verb-row{display:flex;gap:8px;margin-top:9px}
+  .verb{flex:1;padding:5px 0;border-radius:8px;border:1px solid rgba(201,151,63,.6);
+    background:#16233c;color:#cfe0f4;font-size:13px;letter-spacing:.05em;transition:all .15s}
+  .verb.on{background:linear-gradient(180deg,#c9973f,#9a6f24);color:#1c1206;font-weight:bold}
+  /* ---------- overlays ---------- */
+  .overlay{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(3,6,13,.45)}
+  .hidden{display:none!important}
+  .panel{max-width:640px;width:92%;text-align:center;padding:38px 46px 32px;border-radius:20px;
+    background:linear-gradient(180deg,rgba(16,28,49,.96),rgba(7,13,26,.97));
+    border:2px solid #c9973f;box-shadow:0 24px 70px rgba(0,0,0,.8),inset 0 0 60px rgba(255,190,80,.06)}
+  .panel .kicker{letter-spacing:.42em;font-size:12px;color:#c9973f;margin-bottom:12px}
+  .panel h1{font-size:44px;line-height:1.12;color:#ffd98a;font-weight:normal;
+    text-shadow:0 3px 18px rgba(255,170,40,.35);margin-bottom:14px}
+  .panel p{font-size:16.5px;line-height:1.55;color:#e8eef8;margin-bottom:12px}
+  .panel .controls{font-size:13.5px;color:#9fb6d4;line-height:1.7;margin-bottom:20px}
+  .panel .controls b{color:#ffe9bb}
+  .bigbtn{background:linear-gradient(180deg,#ffce63,#d99a26);color:#2a1a04;border:none;border-radius:12px;
+    font-size:19px;font-weight:bold;letter-spacing:.04em;padding:13px 42px;
+    box-shadow:0 8px 26px rgba(217,154,38,.45);transition:all .15s}
+  .bigbtn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 12px 32px rgba(217,154,38,.6)}
+  .panel .stats{display:flex;justify-content:center;gap:34px;margin:16px 0 22px}
+  .panel .stats div b{display:block;font-size:30px;color:#ffd98a}
+  .panel .stats div span{font-size:11px;letter-spacing:.24em;color:#9fb6d4}
+  #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-8px);z-index:35;
+    background:rgba(10,18,34,.92);border:1.5px solid #ffd98a;color:#ffe9bb;border-radius:12px;
+    padding:10px 22px;font-size:16px;opacity:0;pointer-events:none;transition:all .35s;
+    box-shadow:0 10px 30px rgba(0,0,0,.6)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .rain line{animation:rainfall .55s linear infinite}
+  @keyframes rainfall{from{transform:translate(3px,-16px)}to{transform:translate(-3px,20px)}}
+  .wave{animation:wavego 3.2s ease-in-out infinite alternate}
+  @keyframes wavego{from{transform:translateX(-7px)}to{transform:translateX(9px)}}
+  .flames{transform-origin:454px 474px;animation:flick .5s ease-in-out infinite alternate}
+  @keyframes flick{from{transform:scaleY(.96) skewX(-1.2deg)}to{transform:scaleY(1.05) skewX(1.4deg)}}
+  .smoke{animation:smokego 3.6s ease-in-out infinite alternate}
+  @keyframes smokego{from{transform:translateX(-3px);opacity:.3}to{transform:translateX(5px);opacity:.6}}
+  body.shot .rain line,body.shot .wave,body.shot .flames,body.shot .smoke{animation:none}
+  @media (max-width:900px){
+    #objective{display:none}#inv-wrap{flex-basis:300px}.slot{width:50px;height:50px}
+    #dlg-text{font-size:16px}.panel h1{font-size:32px}
+  }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <div class="title">⚓ THE NIGHT THE LIGHTHOUSE WENT DARK</div>
+  <div id="objective"><b>Objective:</b> <span id="objective-text">Relight the lamp before the ship reaches the rocks.</span></div>
+  <div class="stat">SCORE <b id="score">0</b></div>
+  <div class="stat">⏱ <b id="timer">00:00</b></div>
+  <button class="tbtn" id="hint-btn" title="Hint (H)">💡 Hint</button>
+  <button class="tbtn on" id="sound-btn" title="Sound on/off">🔊</button>
+  <button class="tbtn" id="restart-btn" title="Restart">↺ Restart</button>
+</div>
+
+<div id="stage">
+  <div id="scene-shore" class="scene active"></div>
+  <div id="scene-cottage" class="scene"></div>
+  <div id="scene-lamp" class="scene"></div>
+  <div id="mara"><div class="bob"></div></div>
+  <div id="hotspots"></div>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+  <div id="toast"></div>
+
+  <div class="overlay" id="title-overlay">
+    <div class="panel">
+      <div class="kicker">A POINT &amp; CLICK ADVENTURE</div>
+      <h1>The Night the<br>Lighthouse Went Dark</h1>
+      <p>Storm. Midnight. The great lamp of Gullrock has gone out — and the mail ship
+         <i>SS Petrel</i> is steering straight for the reef. You are keeper <b>Mara Venn</b>.
+         One dark tower, one locked cabinet, and perhaps twenty minutes of luck.</p>
+      <div class="controls">
+        <b>Click</b> a glowing hotspot to walk there &amp; use it · <b>Right-click / Look</b> to examine<br>
+        <b>Click an item</b>, then a hotspot, to use it · <b>H</b> hint · <b>L</b> look mode · <b>1–5</b> select item
+      </div>
+      <button class="bigbtn" id="start-btn">▶ &nbsp;Begin the night watch</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="win-overlay">
+    <div class="panel">
+      <div class="kicker">DAWN OVER GULLROCK</div>
+      <h1>The Petrel Turns Away</h1>
+      <p id="win-text">The beam sweeps the reef, the ship's horn answers — two long blasts,
+         the sailor's thank-you — and she swings wide into safe water. Gullrock shines again.</p>
+      <div class="stats">
+        <div><b id="win-score">0</b><span>SCORE</span></div>
+        <div><b id="win-time">00:00</b><span>TIME</span></div>
+        <div><b id="win-rank">Keeper</b><span>RANK</span></div>
+      </div>
+      <button class="bigbtn" id="again-btn">↺ &nbsp;Play again</button>
+    </div>
+  </div>
+</div>
+
+<div id="bottombar">
+  <div id="dialogue" title="Click to continue">
+    <div id="portrait"></div>
+    <div id="dlg-main">
+      <div id="dlg-name">MARA VENN — LIGHTHOUSE KEEPER</div>
+      <div id="dlg-text"></div>
+      <div id="dlg-next"><span class="blink">▼</span> click to continue</div>
+    </div>
+  </div>
+  <div id="inv-wrap">
+    <div id="inv-label"><span>INVENTORY</span><span id="inv-hint">click item, then hotspot</span></div>
+    <div id="inventory"></div>
+    <div id="verb-row">
+      <button class="verb on" id="verb-use">✋ Use / Walk</button>
+      <button class="verb" id="verb-look">👁 Look</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================================================================
+   THE NIGHT THE LIGHTHOUSE WENT DARK
+   An original point-and-click adventure. Single file, no network.
+   ================================================================ */
+const $=s=>document.querySelector(s);
+
+/* ---------------- painted scenes (inline SVG) ---------------- */
+function rainGroup(n,x0,x1,y0,y1,seed){
+  let s='',r=seed;const rnd=()=>{r=(r*16807)%2147483647;return r/2147483647};
+  for(let i=0;i<n;i++){const x=x0+rnd()*(x1-x0),y=y0+rnd()*(y1-y0),l=14+rnd()*22;
+    s+='<line x1="'+x.toFixed(0)+'" y1="'+y.toFixed(0)+'" x2="'+(x-4).toFixed(0)+'" y2="'+(y+l).toFixed(0)+
+       '" style="animation-delay:-'+(rnd()*0.6).toFixed(2)+'s;opacity:'+(0.25+rnd()*0.5).toFixed(2)+'"/>';}
+  return '<g class="rain" stroke="#bcd6f2" stroke-width="1.6" stroke-linecap="round">'+s+'</g>';
+}
+function stars(n,seed){let s='',r=seed;const rnd=()=>{r=(r*48271)%2147483647;return r/2147483647};
+  for(let i=0;i<n;i++){s+='<circle cx="'+(rnd()*1280).toFixed(0)+'" cy="'+(rnd()*250).toFixed(0)+
+    '" r="'+(0.8+rnd()*1.6).toFixed(1)+'" fill="#eaf2ff" opacity="'+(0.3+rnd()*0.7).toFixed(2)+'"/>';}
+  return s;}
+
+const SHORE_SVG=`
+<svg viewBox="0 0 1280 606" preserveAspectRatio="none" aria-label="Rocky shore, cottage and dark lighthouse">
+<defs>
+ <linearGradient id="s-sky" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#0a1428"/><stop offset=".55" stop-color="#1b2c4c"/>
+   <stop offset=".85" stop-color="#33507a"/><stop offset="1" stop-color="#4a6d99"/></linearGradient>
+ <linearGradient id="s-sea" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#274b74"/><stop offset=".4" stop-color="#16324f"/>
+   <stop offset="1" stop-color="#0a1e33"/></linearGradient>
+ <linearGradient id="s-rock" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#4c5468"/><stop offset=".5" stop-color="#333a4c"/>
+   <stop offset="1" stop-color="#1c2231"/></linearGradient>
+ <linearGradient id="s-tower" x1="0" y1="0" x2="1" y2="0">
+   <stop offset="0" stop-color="#8d2f2a"/><stop offset=".28" stop-color="#c8453c"/>
+   <stop offset=".55" stop-color="#e8ddc8"/><stop offset=".78" stop-color="#b03a33"/>
+   <stop offset="1" stop-color="#6e201c"/></linearGradient>
+ <radialGradient id="s-moon" cx=".5" cy=".5" r=".5">
+   <stop offset="0" stop-color="#fff8e2"/><stop offset=".55" stop-color="#f2e3b8"/>
+   <stop offset=".8" stop-color="#d9c48e" stop-opacity=".55"/><stop offset="1" stop-color="#d9c48e" stop-opacity="0"/></radialGradient>
+ <radialGradient id="s-win" cx=".5" cy=".5" r=".65">
+   <stop offset="0" stop-color="#ffe9a8"/><stop offset=".6" stop-color="#ffb84d"/>
+   <stop offset="1" stop-color="#c96a12"/></radialGradient>
+ <radialGradient id="s-lampglow" cx=".5" cy=".5" r=".5">
+   <stop offset="0" stop-color="#fffbe8"/><stop offset=".35" stop-color="#ffe27a"/>
+   <stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="s-beam" x1="1" y1="0" x2="0" y2="0">
+   <stop offset="0" stop-color="#fff3c4" stop-opacity=".85"/>
+   <stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>
+ <linearGradient id="s-cottage" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#6b4a30"/><stop offset="1" stop-color="#3d2817"/></linearGradient>
+ <linearGradient id="s-roof" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#37455e"/><stop offset="1" stop-color="#1d2739"/></linearGradient>
+ <filter id="s-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>
+ <filter id="s-soft2" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>
+</defs>
+
+<rect width="1280" height="606" fill="url(#s-sky)"/>
+${stars(90,12345)}
+<circle cx="596" cy="96" r="86" fill="url(#s-moon)"/>
+<circle cx="596" cy="96" r="37" fill="#f7ecc9"/>
+<circle cx="582" cy="84" r="7" fill="#e2d0a2" opacity=".8"/><circle cx="610" cy="108" r="5" fill="#e2d0a2" opacity=".7"/>
+<g fill="#101d33" opacity=".88" filter="url(#s-soft2)">
+ <ellipse cx="210" cy="62" rx="200" ry="38"/><ellipse cx="820" cy="30" rx="250" ry="40"/>
+ <ellipse cx="1120" cy="84" rx="240" ry="44"/><ellipse cx="300" cy="132" rx="180" ry="28" opacity=".65"/>
+ <ellipse cx="920" cy="140" rx="260" ry="32" opacity=".65"/></g>
+<g fill="#23395e" opacity=".55" filter="url(#s-soft)">
+ <ellipse cx="240" cy="112" rx="180" ry="24"/><ellipse cx="1010" cy="118" rx="220" ry="28"/></g>
+
+<!-- sea -->
+<rect y="318" width="1280" height="168" fill="url(#s-sea)"/>
+<path d="M596 318 L560 486 L648 486 L618 318 Z" fill="#f2e3b8" opacity=".16" filter="url(#s-soft)"/>
+<g stroke="#cfe4fa" fill="none" stroke-linecap="round">
+ <path class="wave" d="M40 356 q26-9 52 0 t52 0 t52 0" stroke-width="3" opacity=".5"/>
+ <path class="wave" d="M760 348 q26-9 52 0 t52 0 t52 0" stroke-width="3" opacity=".45"/>
+ <path class="wave" d="M180 402 q30-10 60 0 t60 0 t60 0" stroke-width="3.5" opacity=".4"/>
+ <path class="wave" d="M860 408 q30-10 60 0 t60 0" stroke-width="3.5" opacity=".38"/>
+ <path class="wave" d="M420 448 q34-11 68 0 t68 0" stroke-width="4" opacity=".32"/>
+ <path class="wave" d="M60 448 q30-10 60 0 t60 0" stroke-width="4" opacity=".3"/></g>
+<g fill="#eaf4ff"><ellipse cx="150" cy="470" rx="90" ry="9" opacity=".35"/>
+ <ellipse cx="880" cy="466" rx="120" ry="10" opacity=".3"/><ellipse cx="1180" cy="478" rx="80" ry="8" opacity=".32"/></g>
+
+<!-- the SS Petrel, too close to the reef -->
+<g id="ship">
+ <path d="M566 372 L742 372 L716 398 L592 398 Z" fill="#141c2a"/>
+ <rect x="612" y="340" width="76" height="34" rx="3" fill="#22314a"/>
+ <rect x="626" y="318" width="16" height="30" fill="#2c3f5e"/><rect x="624" y="312" width="20" height="8" fill="#c8453c"/>
+ <path d="M634 312 q-16-20-38-16 q22 4 30 18 Z" fill="#aebfd4" opacity=".55"/>
+ <g fill="#ffd98a"><circle cx="626" cy="356" r="4"/><circle cx="646" cy="356" r="4"/>
+  <circle cx="666" cy="356" r="4"/><circle cx="592" cy="384" r="3.4"/><circle cx="700" cy="384" r="3.4"/></g>
+ <circle cx="730" cy="366" r="5" fill="#7dff9a"/><circle cx="574" cy="366" r="5" fill="#ff7d6b"/>
+ <path d="M560 400 q90 14 190 0" stroke="#dfeeff" stroke-width="4" fill="none" opacity=".55"/>
+ <g stroke="#0d1524" stroke-width="3"><line x1="700" y1="372" x2="700" y2="322"/><line x1="700" y1="330" x2="738" y2="368"/></g>
+</g>
+<g fill="#232f47"><path d="M470 452 l34-30 26 30 Z"/><path d="M800 458 l30-34 30 34 Z"/>
+ <path d="M300 462 l24-22 24 22 Z"/></g>
+<g fill="#eaf4ff" opacity=".7"><ellipse cx="500" cy="454" rx="42" ry="6"/>
+ <ellipse cx="830" cy="460" rx="46" ry="6"/><ellipse cx="324" cy="464" rx="34" ry="5"/></g>
+
+<!-- rocky shore -->
+<path d="M0 470 Q220 430 470 452 Q760 476 1010 452 Q1160 438 1280 458 L1280 606 L0 606 Z" fill="url(#s-rock)"/>
+<path d="M0 512 Q300 478 640 500 Q980 522 1280 498 L1280 606 L0 606 Z" fill="#262e40" opacity=".85"/>
+<g fill="#39435a"><path d="M60 540 l70-26 54 30-30 30-76-4Z"/><path d="M1080 520 l84-30 66 36-40 34-92-8Z"/>
+ <path d="M860 556 l64-22 48 26-26 26-70-4Z"/><path d="M380 566 l58-20 44 24-24 24-64-4Z"/></g>
+<g stroke="#57648a" stroke-width="2.4" fill="none" opacity=".8">
+ <path d="M74 536 l52-18"/><path d="M1096 516 l64-22"/><path d="M876 552 l46-16"/></g>
+<path d="M430 606 Q520 520 640 500 Q820 478 980 486 L1010 606 Z" fill="#454f66" opacity=".55"/>
+<ellipse cx="712" cy="548" rx="86" ry="20" fill="#1d3a5c"/>
+<ellipse cx="712" cy="544" rx="72" ry="15" fill="#2c5a8c"/>
+<ellipse cx="688" cy="541" rx="30" ry="6" fill="#bcd9f5" opacity=".55"/>
+<g id="key-glint"><path d="M716 532 l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5Z" fill="#ffe27a">
+ <animate attributeName="opacity" values="1;.25;1" dur="1.6s" repeatCount="indefinite"/></path></g>
+<g stroke="#3f5a3a" stroke-width="3" stroke-linecap="round">
+ <path d="M120 500 q-4-20-14-28M128 502 q0-22 8-32M470 512 q-4-18-14-26M478 514 q2-20 12-28M930 506 q-4-18-14-26M938 508 q2-20 12-28"/></g>
+
+<!-- keeper's cottage -->
+<g>
+ <ellipse cx="262" cy="492" rx="196" ry="20" fill="#0d1420" opacity=".55"/>
+ <rect x="118" y="336" width="288" height="152" rx="6" fill="url(#s-cottage)"/>
+ <g stroke="#2c1c0e" stroke-width="2" opacity=".65">
+  <line x1="118" y1="366" x2="406" y2="366"/><line x1="118" y1="396" x2="406" y2="396"/>
+  <line x1="118" y1="426" x2="406" y2="426"/><line x1="118" y1="456" x2="406" y2="456"/></g>
+ <path d="M92 344 L262 246 L432 344 L404 344 L262 268 L120 344 Z" fill="url(#s-roof)"/>
+ <path d="M92 344 L262 246 L432 344" fill="none" stroke="#5a6d8f" stroke-width="5"/>
+ <rect x="336" y="252" width="34" height="58" fill="#5a4632"/><rect x="330" y="244" width="46" height="12" rx="3" fill="#3d2c1c"/>
+ <path class="smoke" d="M353 240 q-14-26 2-44 q14-16 4-36" stroke="#c8d6e8" stroke-width="11" fill="none"
+   stroke-linecap="round" opacity=".4" filter="url(#s-soft2)"/>
+ <g><rect x="150" y="372" width="66" height="74" rx="5" fill="url(#s-win)"/>
+  <rect x="150" y="372" width="66" height="74" rx="5" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+  <line x1="183" y1="372" x2="183" y2="446" stroke="#2c1c0e" stroke-width="5"/>
+  <line x1="150" y1="409" x2="216" y2="409" stroke="#2c1c0e" stroke-width="5"/>
+  <path d="M158 446 q6-26 16-34 l4 34Z" fill="#7a3b2e" opacity=".85"/>
+  <ellipse cx="183" cy="462" rx="58" ry="10" fill="#ffb84d" opacity=".28" filter="url(#s-soft)"/></g>
+ <g><rect x="356" y="366" width="46" height="122" rx="6" fill="#4a2f1a"/>
+  <rect x="356" y="366" width="46" height="122" rx="6" fill="none" stroke="#241608" stroke-width="5"/>
+  <rect x="366" y="378" width="26" height="34" rx="3" fill="url(#s-win)"/>
+  <circle cx="392" cy="434" r="5" fill="#e8b64d"/>
+  <path d="M348 492 h62 l8 12 h-78Z" fill="#5a4632"/>
+  <ellipse cx="379" cy="500" rx="52" ry="9" fill="#ffb84d" opacity=".3" filter="url(#s-soft)"/></g>
+ <g><line x1="262" y1="344" x2="262" y2="366" stroke="#1c1206" stroke-width="4"/>
+  <rect x="248" y="366" width="28" height="36" rx="6" fill="#2c2114"/>
+  <circle cx="262" cy="384" r="11" fill="#ffe27a"/>
+  <circle cx="262" cy="384" r="30" fill="url(#s-lampglow)" opacity=".8"/></g>
+ <g fill="#8a5a34"><rect x="240" y="452" width="52" height="12" rx="3"/>
+  <rect x="246" y="464" width="10" height="24"/><rect x="276" y="464" width="10" height="24"/></g>
+ <circle cx="258" cy="444" r="9" fill="#c8453c"/><path d="M258 435 q4-8 12-9" stroke="#3f5a3a" stroke-width="3" fill="none"/>
+</g>
+
+<!-- supply crates + overturned rowboat -->
+<g>
+ <ellipse cx="548" cy="512" rx="86" ry="13" fill="#0d1420" opacity=".5"/>
+ <rect x="486" y="446" width="76" height="62" rx="4" fill="#7a5636"/>
+ <rect x="486" y="446" width="76" height="62" rx="4" fill="none" stroke="#4a3018" stroke-width="5"/>
+ <path d="M486 446 L562 508 M562 446 L486 508" stroke="#4a3018" stroke-width="4" opacity=".8"/>
+ <rect x="544" y="466" width="66" height="46" rx="4" fill="#8a653e"/>
+ <rect x="544" y="466" width="66" height="46" rx="4" fill="none" stroke="#4a3018" stroke-width="5"/>
+ <path d="M544 466 L610 512 M610 466 L544 512" stroke="#4a3018" stroke-width="4" opacity=".75"/>
+ <path d="M500 446 q24-20 48 0" stroke="#c8b28a" stroke-width="5" fill="none"/>
+ <rect x="496" y="424" width="44" height="26" rx="4" fill="#5e7a8c"/>
+ <rect x="496" y="424" width="44" height="9" fill="#42586a"/>
+</g>
+<g>
+ <ellipse cx="228" cy="548" rx="128" ry="15" fill="#0d1420" opacity=".55"/>
+ <path d="M104 540 Q140 478 232 472 Q326 478 356 540 Q300 560 230 560 Q158 560 104 540Z" fill="#6e3b2e"/>
+ <path d="M104 540 Q140 478 232 472 Q326 478 356 540" fill="none" stroke="#3d1e16" stroke-width="6"/>
+ <g stroke="#4a261c" stroke-width="4" fill="none" opacity=".85">
+  <path d="M126 522 Q230 496 336 522"/><path d="M146 500 Q230 480 316 500"/></g>
+ <path d="M196 474 L262 474 L252 492 L206 492Z" fill="#e8ddc8" opacity=".9"/>
+ <line x1="330" y1="520" x2="404" y2="486" stroke="#8a653e" stroke-width="8" stroke-linecap="round"/>
+ <ellipse cx="412" cy="482" rx="17" ry="9" fill="#a67c4a" transform="rotate(-24 412 482)"/>
+</g>
+
+<!-- lighthouse -->
+<g>
+ <ellipse cx="1052" cy="500" rx="120" ry="17" fill="#0d1420" opacity=".55"/>
+ <path d="M984 492 L1010 196 L1096 196 L1122 492 Z" fill="url(#s-tower)"/>
+ <path d="M1000 330 L1107 330 L1113 404 L994 404 Z" fill="#e8ddc8" opacity=".92"/>
+ <path d="M1010 196 L1096 196 L1100 252 L1006 252Z" fill="#e8ddc8" opacity=".92"/>
+ <path d="M984 492 L1010 196 L1032 196 L1018 492Z" fill="#ffffff" opacity=".16"/>
+ <path d="M1086 196 L1096 196 L1122 492 L1098 492Z" fill="#000000" opacity=".22"/>
+ <g><rect x="1036" y="278" width="26" height="40" rx="12" fill="#1c2c44"/>
+  <rect x="1036" y="278" width="26" height="40" rx="12" fill="none" stroke="#241608" stroke-width="4"/></g>
+ <g><rect x="1028" y="424" width="46" height="68" rx="20" fill="#33200f"/>
+  <rect x="1028" y="424" width="46" height="68" rx="20" fill="none" stroke="#160d04" stroke-width="5"/>
+  <circle cx="1064" cy="462" r="5" fill="#e8b64d"/>
+  <path d="M1018 492 h66 l10 13 h-86Z" fill="#4c5468"/></g>
+ <rect x="992" y="176" width="122" height="22" rx="5" fill="#2c3648"/>
+ <g stroke="#161f30" stroke-width="4"><line x1="1000" y1="176" x2="1000" y2="146"/>
+  <line x1="1024" y1="176" x2="1024" y2="146"/><line x1="1048" y1="176" x2="1048" y2="146"/>
+  <line x1="1072" y1="176" x2="1072" y2="146"/><line x1="1096" y1="176" x2="1096" y2="146"/></g>
+ <rect x="994" y="140" width="118" height="9" rx="4" fill="#161f30"/>
+ <g id="lamp-room-glass">
+  <rect x="1018" y="84" width="70" height="60" rx="6" fill="#20334f"/>
+  <rect x="1018" y="84" width="70" height="60" rx="6" fill="none" stroke="#101a2a" stroke-width="6"/>
+  <line x1="1053" y1="84" x2="1053" y2="144" stroke="#101a2a" stroke-width="5"/>
+  <ellipse cx="1053" cy="116" rx="17" ry="24" fill="#3d5878" opacity=".85"/></g>
+ <path d="M1006 86 L1053 34 L1100 86Z" fill="#7a2a26"/>
+ <path d="M1006 86 L1053 34 L1100 86" fill="none" stroke="#4c1713" stroke-width="5"/>
+ <circle cx="1053" cy="30" r="7" fill="#c9973f"/>
+ <g id="beam-group" opacity="0">
+  <polygon points="1053,112 40,170 40,350" fill="url(#s-beam)" opacity=".7"/><polygon points="1053,112 120,222 120,298" fill="#fff3c4" opacity=".2"/>
+  <polygon points="1053,112 1280,40 1280,150" fill="url(#s-beam)" opacity=".35"/>
+  <circle cx="1053" cy="114" r="74" fill="url(#s-lampglow)"/>
+  <circle cx="1053" cy="114" r="21" fill="#fffbe8"/></g>
+</g>
+${rainGroup(110,0,1280,0,560,777)}
+</svg>`;
+
+const COTTAGE_SVG=`
+<svg viewBox="0 0 1280 606" preserveAspectRatio="none" aria-label="Keeper's cottage interior">
+<defs>
+ <linearGradient id="c-wall" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#7a5a38"/><stop offset=".6" stop-color="#5e4226"/><stop offset="1" stop-color="#45301a"/></linearGradient>
+ <linearGradient id="c-floor" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#6b4a2c"/><stop offset="1" stop-color="#3a2714"/></linearGradient>
+ <radialGradient id="c-fire" cx=".5" cy=".72" r=".62">
+  <stop offset="0" stop-color="#fff3c4"/><stop offset=".4" stop-color="#ffb84d"/>
+  <stop offset=".75" stop-color="#e0641c"/><stop offset="1" stop-color="#8c2f0c" stop-opacity="0"/></radialGradient>
+ <radialGradient id="c-glow" cx=".5" cy=".5" r=".5">
+  <stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="c-night" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#16263f"/><stop offset="1" stop-color="#33507a"/></linearGradient>
+ <filter id="c-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<rect width="1280" height="606" fill="url(#c-wall)"/>
+<g stroke="#3d2812" stroke-width="3" opacity=".55">
+ ${Array.from({length:15},(_,i)=>'<line x1="'+(i*92)+'" y1="0" x2="'+(i*92)+'" y2="452"/>').join('')}</g>
+<path d="M0 0 L1280 0 L1280 58 Q640 108 0 58Z" fill="#2c1c0e"/>
+<g fill="#3d2812"><rect x="180" y="0" width="34" height="86"/><rect x="620" y="0" width="34" height="96"/>
+ <rect x="1040" y="0" width="34" height="86"/></g>
+<rect y="452" width="1280" height="154" fill="url(#c-floor)"/>
+<g stroke="#2c1c0e" stroke-width="3" opacity=".6">
+ ${Array.from({length:9},(_,i)=>'<line x1="0" y1="'+(470+i*17)+'" x2="1280" y2="'+(462+i*18)+'"/>').join('')}
+ <line x1="300" y1="452" x2="180" y2="606"/><line x1="640" y1="452" x2="640" y2="606"/>
+ <line x1="980" y1="452" x2="1100" y2="606"/></g>
+<ellipse cx="640" cy="548" rx="330" ry="46" fill="#7a2e2a"/>
+<ellipse cx="640" cy="548" rx="296" ry="38" fill="#8f3a32"/>
+<ellipse cx="640" cy="548" rx="240" ry="29" fill="#6e2a26"/>
+<g stroke="#d9a84d" stroke-width="3" fill="none" opacity=".8">
+ <ellipse cx="640" cy="548" rx="268" ry="33"/><ellipse cx="640" cy="548" rx="196" ry="23"/></g>
+
+<!-- window onto the storm -->
+<g>
+ <rect x="92" y="118" width="216" height="252" rx="10" fill="url(#c-night)"/>
+ <circle cx="252" cy="168" r="24" fill="#f7ecc9" opacity=".9"/>
+ <path d="M92 300 Q160 272 224 296 Q272 312 308 298 L308 370 L92 370Z" fill="#16324f"/>
+ <g stroke="#cfe4fa" stroke-width="3" fill="none" opacity=".6">
+  <path d="M112 322 q18-7 36 0 t36 0"/><path d="M196 344 q18-7 36 0 t36 0"/></g>
+ <path d="M258 370 L268 262 L286 262 L296 370Z" fill="#101d33"/>
+ <path d="M262 300 h28 l2 22 h-32Z" fill="#e8ddc8" opacity=".55"/>
+ ${rainGroup(26,100,300,126,360,4242)}
+ <rect x="92" y="118" width="216" height="252" rx="10" fill="none" stroke="#2c1c0e" stroke-width="12"/>
+ <line x1="200" y1="118" x2="200" y2="370" stroke="#2c1c0e" stroke-width="9"/>
+ <line x1="92" y1="244" x2="308" y2="244" stroke="#2c1c0e" stroke-width="9"/>
+ <path d="M84 106 q30 130 8 272 l34 0 q-14-140-6-272Z" fill="#8f3a32"/>
+ <path d="M316 106 q-30 130-8 272 l-34 0 q14-140 6-272Z" fill="#8f3a32"/>
+ <rect x="80" y="98" width="240" height="14" rx="7" fill="#4a3018"/>
+ <g><rect x="128" y="384" width="44" height="34" rx="4" fill="#a6502e"/>
+  <g stroke="#3f6a3a" stroke-width="4" fill="none" stroke-linecap="round">
+   <path d="M150 384 q-16-26-30-30M150 384 q0-30 6-42M150 384 q16-24 30-28"/></g>
+  <circle cx="118" cy="350" r="8" fill="#e86a8a"/><circle cx="157" cy="338" r="9" fill="#f2f0e6"/>
+  <circle cx="183" cy="352" r="8" fill="#e86a8a"/></g>
+</g>
+
+<!-- fireplace -->
+<g>
+ <ellipse cx="452" cy="486" rx="140" ry="16" fill="#1c1006" opacity=".6"/>
+ <rect x="356" y="196" width="196" height="292" rx="8" fill="#6e5a4a"/>
+ <g stroke="#4a3a2c" stroke-width="3" opacity=".8">
+  <line x1="356" y1="248" x2="552" y2="248"/><line x1="356" y1="306" x2="552" y2="306"/>
+  <line x1="356" y1="364" x2="552" y2="364"/><line x1="356" y1="422" x2="552" y2="422"/>
+  <line x1="420" y1="196" x2="420" y2="248"/><line x1="488" y1="248" x2="488" y2="306"/>
+  <line x1="420" y1="306" x2="420" y2="364"/><line x1="488" y1="364" x2="488" y2="422"/></g>
+ <rect x="340" y="178" width="228" height="24" rx="6" fill="#4a3018"/>
+ <path d="M392 488 L392 356 Q454 306 516 356 L516 488Z" fill="#180c04"/>
+ <ellipse cx="454" cy="438" rx="76" ry="66" fill="url(#c-fire)"/>
+ <g class="flames">
+  <path d="M454 472 q-34-44-16-88 q8 22 18 30 q-4-34 12-58 q26 40 20 78 q12-14 14-30 q22 38-2 68 q-22 16-46 0Z" fill="#ff9a2e"/>
+  <path d="M454 472 q-20-30-8-62 q6 14 12 20 q0-24 10-40 q16 30 10 54 q8-8 10-20 q14 28-4 48 q-14 10-30 0Z" fill="#ffd94d"/>
+  <path d="M454 470 q-10-18-2-36 q8 16 14 8 q8 16-2 28 q-6 4-10 0Z" fill="#fff6d8"/></g>
+ <g fill="#3a2110"><rect x="404" y="462" width="100" height="17" rx="8" transform="rotate(-6 454 470)"/>
+  <rect x="408" y="470" width="92" height="15" rx="7" transform="rotate(7 454 478)"/></g>
+ <circle cx="454" cy="420" r="150" fill="url(#c-glow)" opacity=".5"/>
+ <g><rect x="378" y="132" width="12" height="46" fill="#f2ead2"/>
+  <ellipse cx="384" cy="124" rx="7" ry="13" fill="#ffd94d"/><circle cx="384" cy="126" r="30" fill="url(#c-glow)"/>
+  <rect x="508" y="140" width="12" height="38" fill="#f2ead2"/>
+  <ellipse cx="514" cy="132" rx="7" ry="13" fill="#ffd94d"/><circle cx="514" cy="134" r="30" fill="url(#c-glow)"/></g>
+ <g><rect x="414" y="104" width="82" height="64" rx="5" fill="#22314a"/>
+  <rect x="414" y="104" width="82" height="64" rx="5" fill="none" stroke="#c9973f" stroke-width="5"/>
+  <path d="M446 156 L452 118 L464 118 L470 156Z" fill="#e8ddc8"/>
+  <path d="M448 136 h20 l1 10 h-22Z" fill="#c8453c"/><circle cx="458" cy="113" r="6" fill="#ffe27a"/>
+  <path d="M420 158 q18-8 36 0 t34 0" stroke="#7fb2dd" stroke-width="4" fill="none"/></g>
+ <g><path d="M540 470 q34-8 40 18 q4 22-16 26 l-34 0 q-12-28 10-44Z" fill="#2c2c34"/>
+  <path d="M556 470 q4-20 22-24" stroke="#2c2c34" stroke-width="7" fill="none"/></g>
+</g>
+
+<!-- table with logbook -->
+<g>
+ <ellipse cx="742" cy="512" rx="150" ry="15" fill="#1c1006" opacity=".55"/>
+ <rect x="626" y="398" width="236" height="20" rx="6" fill="#7a5636"/>
+ <rect x="626" y="398" width="236" height="20" rx="6" fill="none" stroke="#4a3018" stroke-width="4"/>
+ <rect x="644" y="418" width="18" height="88" fill="#5e4226"/><rect x="826" y="418" width="18" height="88" fill="#5e4226"/>
+ <g><path d="M676 398 L738 384 L738 398Z" fill="#e8ddc8"/><path d="M800 398 L738 384 L738 398Z" fill="#f4ecd8"/>
+  <path d="M676 398 L738 384 L800 398 L800 404 L676 404Z" fill="#7a2e2a"/>
+  <g stroke="#8a7a5c" stroke-width="2.4"><line x1="690" y1="394" x2="726" y2="388"/>
+   <line x1="750" y1="388" x2="786" y2="394"/></g></g>
+ <g><ellipse cx="820" cy="392" rx="20" ry="8" fill="#e8ddc8"/>
+  <path d="M804 392 q2 16 16 16 q14 0 16-16Z" fill="#f4ecd8"/>
+  <path d="M836 394 q14 0 10 10" stroke="#f4ecd8" stroke-width="5" fill="none"/>
+  <path class="smoke" d="M816 382 q-6-12 2-20" stroke="#e8eef8" stroke-width="4" fill="none" opacity=".6"/></g>
+ <g><rect x="644" y="362" width="30" height="38" rx="6" fill="#2c2114"/>
+  <circle cx="659" cy="381" r="11" fill="#ffe27a"/><circle cx="659" cy="381" r="42" fill="url(#c-glow)"/>
+  <path d="M650 362 q9-14 18 0" stroke="#2c2114" stroke-width="5" fill="none"/></g>
+ <g><rect x="862" y="424" width="16" height="82" fill="#5e4226"/>
+  <rect x="838" y="424" width="66" height="14" rx="5" fill="#7a5636"/>
+  <rect x="846" y="438" width="12" height="68" fill="#5e4226"/><rect x="884" y="438" width="12" height="68" fill="#5e4226"/>
+  <path d="M838 424 q33-34 66 0 l0-14 q-33-30-66 0Z" fill="#8f3a32"/></g>
+</g>
+
+<!-- locked supply cabinet -->
+<g id="cabinet">
+ <ellipse cx="1036" cy="500" rx="118" ry="14" fill="#1c1006" opacity=".55"/>
+ <rect x="946" y="150" width="182" height="346" rx="10" fill="#4a3018"/>
+ <rect x="946" y="150" width="182" height="346" rx="10" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+ <rect x="932" y="134" width="210" height="24" rx="8" fill="#5e4226"/>
+ <g id="cabinet-closed">
+  <rect x="962" y="170" width="68" height="190" rx="6" fill="#33507a" opacity=".92"/>
+  <rect x="1044" y="170" width="68" height="190" rx="6" fill="#33507a" opacity=".92"/>
+  <g opacity=".95"><rect x="978" y="300" width="36" height="52" rx="7" fill="#b03a33"/>
+   <rect x="990" y="282" width="12" height="20" fill="#7a2a26"/>
+   <circle cx="1078" cy="322" r="27" fill="none" stroke="#c9973f" stroke-width="9"/>
+   <line x1="1078" y1="322" x2="1100" y2="300" stroke="#c9973f" stroke-width="9" stroke-linecap="round"/></g>
+  <rect x="962" y="170" width="68" height="190" rx="6" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+  <rect x="1044" y="170" width="68" height="190" rx="6" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+  <line x1="962" y1="265" x2="1030" y2="265" stroke="#2c1c0e" stroke-width="5"/>
+  <line x1="1044" y1="265" x2="1112" y2="265" stroke="#2c1c0e" stroke-width="5"/>
+  <path d="M970 178 L1010 352" stroke="#dfeeff" stroke-width="9" opacity=".16"/>
+  <path d="M1052 178 L1092 352" stroke="#dfeeff" stroke-width="9" opacity=".16"/>
+  <rect x="962" y="378" width="150" height="100" rx="6" fill="#5e4226"/>
+  <rect x="962" y="378" width="150" height="100" rx="6" fill="none" stroke="#2c1c0e" stroke-width="5"/>
+  <g id="cabinet-lock"><rect x="1020" y="352" width="34" height="40" rx="7" fill="#c9973f"/>
+   <path d="M1028 352 q0-20 9-20 q9 0 9 20" stroke="#c9973f" stroke-width="7" fill="none"/>
+   <circle cx="1037" cy="368" r="6" fill="#2c1c0e"/><rect x="1034" y="368" width="6" height="13" fill="#2c1c0e"/></g>
+ </g>
+ <g id="cabinet-open" opacity="0">
+  <rect x="962" y="170" width="150" height="308" rx="6" fill="#241608"/>
+  <line x1="962" y1="272" x2="1112" y2="272" stroke="#4a3018" stroke-width="9"/>
+  <line x1="962" y1="378" x2="1112" y2="378" stroke="#4a3018" stroke-width="9"/>
+  <g id="cab-oil"><rect x="982" y="212" width="42" height="58" rx="8" fill="#b03a33"/>
+   <rect x="996" y="194" width="14" height="20" fill="#7a2a26"/>
+   <rect x="990" y="232" width="26" height="20" rx="3" fill="#f4ecd8"/>
+   <path d="M1003 236 q7 9 0 13 q-7-4 0-13Z" fill="#e0641c"/></g>
+  <g id="cab-crank"><circle cx="1072" cy="332" r="30" fill="none" stroke="#c9973f" stroke-width="10"/>
+   <line x1="1072" y1="332" x2="1098" y2="304" stroke="#c9973f" stroke-width="10" stroke-linecap="round"/>
+   <circle cx="1102" cy="300" r="10" fill="#7a5636"/><circle cx="1072" cy="332" r="9" fill="#8a653e"/></g>
+  <g opacity=".9"><rect x="982" y="404" width="30" height="56" rx="6" fill="#33507a"/>
+   <rect x="1022" y="416" width="26" height="44" rx="6" fill="#3f6a3a"/>
+   <rect x="1058" y="408" width="34" height="52" rx="6" fill="#8a653e"/></g>
+  <path d="M962 170 L896 196 L896 452 L962 478Z" fill="#5e4226"/>
+  <path d="M962 170 L896 196 L896 452 L962 478Z" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+  <path d="M1112 170 L1178 196 L1178 452 L1112 478Z" fill="#5e4226"/>
+  <path d="M1112 170 L1178 196 L1178 452 L1112 478Z" fill="none" stroke="#2c1c0e" stroke-width="6"/>
+ </g>
+</g>
+
+<!-- door back to shore + coat hooks -->
+<g>
+ <rect x="1160" y="238" width="92" height="252" rx="8" fill="#4a2f1a"/>
+ <rect x="1160" y="238" width="92" height="252" rx="8" fill="none" stroke="#241608" stroke-width="7"/>
+ <rect x="1178" y="258" width="56" height="66" rx="5" fill="url(#c-night)"/>
+ ${rainGroup(10,1182,1230,262,320,99)}
+ <circle cx="1234" cy="376" r="7" fill="#e8b64d"/>
+ <g><circle cx="1146" cy="196" r="6" fill="#c9973f"/>
+  <path d="M1146 196 q-26 10-28 58 l10 66 38 0 8-66 q0-48-28-58Z" fill="#2e5a4c"/>
+  <path d="M1124 214 q22 12 44 0" stroke="#1e3d33" stroke-width="6" fill="none"/></g>
+</g>
+<circle cx="640" cy="300" r="430" fill="url(#c-glow)" opacity=".22"/>
+</svg>`;
+
+const LAMP_SVG=`
+<svg viewBox="0 0 1280 606" preserveAspectRatio="none" aria-label="Lamp room at the top of the lighthouse">
+<defs>
+ <linearGradient id="l-wall" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#3d4a63"/><stop offset="1" stop-color="#232f47"/></linearGradient>
+ <linearGradient id="l-night" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#0e1a30"/><stop offset=".7" stop-color="#274b74"/><stop offset="1" stop-color="#16324f"/></linearGradient>
+ <radialGradient id="l-lens" cx=".5" cy=".5" r=".55">
+  <stop offset="0" stop-color="#fdf6e3"/><stop offset=".45" stop-color="#cfe4fa"/>
+  <stop offset=".8" stop-color="#7fb2dd"/><stop offset="1" stop-color="#33507a"/></radialGradient>
+ <radialGradient id="l-lit" cx=".5" cy=".5" r=".55">
+  <stop offset="0" stop-color="#fffbe8"/><stop offset=".4" stop-color="#ffe27a"/>
+  <stop offset=".78" stop-color="#ffb84d"/><stop offset="1" stop-color="#e0641c"/></radialGradient>
+ <radialGradient id="l-glow" cx=".5" cy=".5" r=".5">
+  <stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="l-brass" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#8a653e"/><stop offset=".35" stop-color="#e8b64d"/>
+  <stop offset=".65" stop-color="#c9973f"/><stop offset="1" stop-color="#6e4f22"/></linearGradient>
+ <filter id="l-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="1280" height="606" fill="url(#l-wall)"/>
+<g stroke="#182238" stroke-width="3" opacity=".6">
+ ${Array.from({length:7},(_,i)=>'<line x1="0" y1="'+(70+i*62)+'" x2="1280" y2="'+(70+i*62)+'"/>').join('')}</g>
+<path d="M0 0 L1280 0 L1280 44 Q640 96 0 44Z" fill="#141e30"/>
+<g stroke="#0d1524" stroke-width="10"><line x1="200" y1="30" x2="470" y2="86"/>
+ <line x1="1080" y1="30" x2="810" y2="86"/><line x1="640" y1="18" x2="640" y2="80"/></g>
+<rect y="478" width="1280" height="128" fill="#2c3648"/>
+<g stroke="#182238" stroke-width="3" opacity=".7">
+ <line x1="0" y1="516" x2="1280" y2="510"/><line x1="0" y1="556" x2="1280" y2="552"/>
+ <line x1="240" y1="478" x2="170" y2="606"/><line x1="640" y1="478" x2="640" y2="606"/>
+ <line x1="1040" y1="478" x2="1110" y2="606"/></g>
+<ellipse cx="640" cy="540" rx="300" ry="34" fill="#1a2334" opacity=".8"/>
+
+<!-- arched storm windows -->
+<g>
+ <path d="M96 452 L96 190 Q96 96 196 96 Q296 96 296 190 L296 452Z" fill="url(#l-night)"/>
+ <circle cx="238" cy="160" r="21" fill="#f7ecc9" opacity=".85"/>
+ <path d="M96 372 Q160 344 220 366 Q262 380 296 368 L296 452 L96 452Z" fill="#0f2745"/>
+ <g stroke="#cfe4fa" stroke-width="3" fill="none" opacity=".55">
+  <path d="M116 392 q18-7 36 0 t36 0"/><path d="M180 418 q18-7 36 0 t36 0"/></g>
+ <g><path d="M138 356 L216 356 L204 372 L150 372Z" fill="#0a1220"/>
+  <rect x="160" y="336" width="34" height="20" fill="#16263f"/>
+  <g fill="#ffd98a"><circle cx="168" cy="346" r="3"/><circle cx="182" cy="346" r="3"/></g>
+  <circle cx="210" cy="352" r="3.6" fill="#7dff9a"/></g>
+ ${rainGroup(30,104,288,110,440,31337)}
+ <path d="M96 452 L96 190 Q96 96 196 96 Q296 96 296 190 L296 452" fill="none" stroke="#101a2a" stroke-width="14"/>
+ <line x1="196" y1="100" x2="196" y2="452" stroke="#101a2a" stroke-width="9"/>
+ <line x1="96" y1="280" x2="296" y2="280" stroke="#101a2a" stroke-width="9"/>
+</g>
+<g>
+ <path d="M984 452 L984 190 Q984 96 1084 96 Q1184 96 1184 190 L1184 452Z" fill="url(#l-night)"/>
+ <g fill="#101d33" opacity=".85"><ellipse cx="1060" cy="150" rx="110" ry="30"/>
+  <ellipse cx="1120" cy="196" rx="90" ry="24"/></g>
+ <path d="M984 380 Q1050 350 1114 374 Q1154 388 1184 376 L1184 452 L984 452Z" fill="#0f2745"/>
+ <g stroke="#cfe4fa" stroke-width="3" fill="none" opacity=".5">
+  <path d="M1006 402 q18-7 36 0 t36 0"/><path d="M1070 426 q18-7 36 0 t36 0"/></g>
+ <path d="M1030 452 L1042 356 L1062 356 L1074 452Z" fill="#0a1424"/>
+ <path d="M1038 392 h28 l2 20 h-32Z" fill="#e8ddc8" opacity=".4"/>
+ ${rainGroup(30,992,1176,110,440,2718)}
+ <path d="M984 452 L984 190 Q984 96 1084 96 Q1184 96 1184 190 L1184 452" fill="none" stroke="#101a2a" stroke-width="14"/>
+ <line x1="1084" y1="100" x2="1084" y2="452" stroke="#101a2a" stroke-width="9"/>
+ <line x1="984" y1="280" x2="1184" y2="280" stroke="#101a2a" stroke-width="9"/>
+</g>
+
+<!-- the great lens -->
+<g id="lens-assembly">
+ <ellipse cx="640" cy="512" rx="196" ry="20" fill="#0d1420" opacity=".65"/>
+ <path d="M556 512 L580 428 L700 428 L724 512Z" fill="#2c3648"/>
+ <path d="M556 512 L580 428 L700 428 L724 512Z" fill="none" stroke="#141e30" stroke-width="6"/>
+ <rect x="540" y="500" width="200" height="18" rx="7" fill="#1c2739"/>
+ <g id="reservoir">
+  <rect x="586" y="404" width="108" height="40" rx="12" fill="url(#l-brass)"/>
+  <rect x="586" y="404" width="108" height="40" rx="12" fill="none" stroke="#4c3812" stroke-width="4"/>
+  <rect x="626" y="386" width="28" height="22" rx="5" fill="#8a653e"/>
+  <circle cx="640" cy="382" r="10" fill="#c9973f"/>
+  <g id="oil-level" opacity="0"><rect x="596" y="428" width="88" height="10" rx="5" fill="#ffb84d"/></g>
+  <text x="640" y="430" text-anchor="middle" font-size="13" fill="#3a2a08" font-family="Georgia" letter-spacing="2">OIL</text></g>
+ <g id="crank-socket">
+  <circle cx="726" cy="452" r="21" fill="#1c2739" stroke="#c9973f" stroke-width="6"/>
+  <circle cx="726" cy="452" r="7" fill="#0d1420"/></g>
+ <g id="crank-installed" opacity="0">
+  <circle cx="726" cy="452" r="34" fill="none" stroke="#c9973f" stroke-width="11"/>
+  <line x1="726" y1="452" x2="756" y2="420" stroke="#c9973f" stroke-width="11" stroke-linecap="round"/>
+  <circle cx="762" cy="414" r="12" fill="#7a5636"/><circle cx="726" cy="452" r="10" fill="#8a653e"/></g>
+ <circle id="lens-glow" cx="640" cy="252" r="215" fill="url(#l-glow)" opacity="0"/>
+ <g id="lens-body">
+  <path d="M512 128 Q640 84 768 128 L768 376 Q640 420 512 376Z" fill="url(#l-lens)"/>
+  <g fill="none" stroke="#eaf4ff" opacity=".75">
+   <ellipse cx="640" cy="252" rx="104" ry="128" stroke-width="7"/>
+   <ellipse cx="640" cy="252" rx="76" ry="102" stroke-width="6"/>
+   <ellipse cx="640" cy="252" rx="48" ry="74" stroke-width="5"/>
+   <ellipse cx="640" cy="252" rx="24" ry="44" stroke-width="5"/></g>
+  <g stroke="#9fc6e8" stroke-width="4" opacity=".65">
+   <path d="M516 186 Q640 150 764 186" fill="none"/><path d="M514 252 L766 252"/>
+   <path d="M516 318 Q640 354 764 318" fill="none"/></g>
+  <ellipse id="flame-core" cx="640" cy="252" rx="17" ry="34" fill="#33507a" opacity=".9"/>
+  <path d="M512 128 Q640 84 768 128 L768 376 Q640 420 512 376Z" fill="none" stroke="url(#l-brass)" stroke-width="13"/>
+  <g fill="#c9973f"><circle cx="512" cy="252" r="10"/><circle cx="768" cy="252" r="10"/>
+   <circle cx="640" cy="102" r="10"/><circle cx="640" cy="402" r="10"/></g>
+  <path d="M548 140 Q528 252 548 364" stroke="#ffffff" stroke-width="13" fill="none" opacity=".35" stroke-linecap="round"/>
+ </g>
+ <g id="lens-dirt" opacity=".85">
+  <path d="M530 150 Q600 120 660 160 Q600 210 540 200 Q516 172 530 150Z" fill="#6e5a38" opacity=".55" filter="url(#l-soft)"/>
+  <path d="M640 300 Q730 280 752 330 Q700 386 636 368 Q606 330 640 300Z" fill="#5e4c2c" opacity=".5" filter="url(#l-soft)"/>
+  <path d="M560 330 q30 26 66 18" stroke="#7a653e" stroke-width="16" fill="none" opacity=".45" filter="url(#l-soft)"/>
+  <g fill="#8a7648" opacity=".6"><circle cx="596" cy="196" r="9"/><circle cx="700" cy="226" r="7"/>
+   <circle cx="620" cy="322" r="8"/><circle cx="726" cy="160" r="6"/></g></g>
+ <path d="M596 96 L640 52 L684 96Z" fill="#7a2a26"/>
+ <rect x="588" y="92" width="104" height="14" rx="6" fill="#4c1713"/>
+</g>
+
+<!-- signal lever, tools, stairs door -->
+<g id="signal-lever">
+ <rect x="852" y="392" width="54" height="104" rx="9" fill="#2c3648"/>
+ <rect x="852" y="392" width="54" height="104" rx="9" fill="none" stroke="#141e30" stroke-width="5"/>
+ <line x1="879" y1="452" x2="912" y2="366" stroke="#c9973f" stroke-width="11" stroke-linecap="round"/>
+ <circle cx="915" cy="360" r="17" fill="#c8453c"/><circle cx="909" cy="354" r="6" fill="#ff9a8a"/>
+ <text x="879" y="482" text-anchor="middle" font-size="12" fill="#cfe0f4" font-family="Georgia" letter-spacing="1.5">SIGNAL</text></g>
+<g>
+ <rect x="356" y="440" width="104" height="56" rx="7" fill="#5e4226"/>
+ <rect x="356" y="440" width="104" height="56" rx="7" fill="none" stroke="#33200f" stroke-width="5"/>
+ <rect x="356" y="440" width="104" height="16" fill="#7a5636"/>
+ <g stroke="#c9973f" stroke-width="6" stroke-linecap="round">
+  <line x1="384" y1="440" x2="374" y2="408"/><line x1="414" y1="440" x2="420" y2="404"/></g>
+ <circle cx="372" cy="404" r="8" fill="none" stroke="#c9973f" stroke-width="6"/>
+ <rect x="412" y="392" width="17" height="15" rx="3" fill="#8a653e"/>
+</g>
+<g>
+ <path d="M1188 496 L1188 316 Q1188 268 1234 268 L1280 268 L1280 496Z" fill="#241608"/>
+ <g stroke="#4a3018" stroke-width="7"><line x1="1196" y1="352" x2="1280" y2="352"/>
+  <line x1="1196" y1="400" x2="1280" y2="400"/><line x1="1196" y1="448" x2="1280" y2="448"/></g>
+ <text x="1236" y="300" text-anchor="middle" font-size="13" fill="#cfe0f4" font-family="Georgia" letter-spacing="2">DOWN</text>
+</g>
+<g><line x1="408" y1="60" x2="408" y2="104" stroke="#0d1524" stroke-width="5"/>
+ <rect x="392" y="104" width="32" height="42" rx="7" fill="#2c2114"/>
+ <circle cx="408" cy="125" r="12" fill="#ffe27a"/><circle cx="408" cy="125" r="46" fill="url(#l-glow)" opacity=".8"/></g>
+</svg>`;
+
+/* ---------------- Mara, portrait, item icons ---------------- */
+const MARA_SVG=`
+<svg viewBox="0 0 118 196" aria-label="Mara Venn, lighthouse keeper">
+ <ellipse cx="59" cy="190" rx="34" ry="7" fill="#000" opacity=".4"/>
+ <path d="M44 150 L40 186 L54 186 L56 152Z" fill="#26324a"/>
+ <path d="M66 150 L70 186 L84 186 L76 150Z" fill="#1d2940"/>
+ <path d="M36 184 h22 l2 9 h-28Z" fill="#33200f"/><path d="M66 184 h22 l4 9 h-30Z" fill="#2a1a0c"/>
+ <path d="M34 66 Q59 50 84 66 L92 152 Q59 164 26 152Z" fill="#e8a91c"/>
+ <path d="M34 66 Q59 50 84 66 L88 116 Q59 126 30 116Z" fill="#f4bc33"/>
+ <path d="M59 58 L59 156" stroke="#b57e0e" stroke-width="4"/>
+ <g fill="#7a5608"><circle cx="59" cy="82" r="3.4"/><circle cx="59" cy="104" r="3.4"/><circle cx="59" cy="126" r="3.4"/></g>
+ <path d="M28 140 Q59 152 90 140 L92 152 Q59 164 26 152Z" fill="#c98d10"/>
+ <path d="M36 70 Q16 96 20 128 L34 132 Q36 102 44 82Z" fill="#d99a16"/>
+ <circle cx="27" cy="134" r="8" fill="#e8b48c"/>
+ <path d="M82 70 Q104 92 102 118 L88 124 Q84 98 74 82Z" fill="#d99a16"/>
+ <circle cx="96" cy="124" r="8" fill="#e8b48c"/>
+ <g><line x1="96" y1="124" x2="100" y2="138" stroke="#2c2114" stroke-width="4"/>
+  <rect x="88" y="138" width="26" height="34" rx="6" fill="#2c2114"/>
+  <circle cx="101" cy="155" r="10" fill="#ffe27a"/>
+  <circle cx="101" cy="155" r="30" fill="#ffb84d" opacity=".28"/></g>
+ <path d="M40 60 Q59 74 78 60 L74 46 Q59 56 44 46Z" fill="#8f3a32"/>
+ <circle cx="59" cy="38" r="21" fill="#f0c09a"/>
+ <path d="M38 36 Q40 14 59 13 Q80 14 81 38 Q72 24 59 25 Q45 24 38 36Z" fill="#4a2c1a"/>
+ <path d="M78 30 q12 16 6 40 l-10-4 q4-20 0-32Z" fill="#4a2c1a"/>
+ <circle cx="51" cy="39" r="2.6" fill="#241608"/><circle cx="67" cy="39" r="2.6" fill="#241608"/>
+ <path d="M52 50 q7 5 14 0" stroke="#a85a3c" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+ <circle cx="44" cy="46" r="4.4" fill="#e88a6b" opacity=".65"/><circle cx="74" cy="46" r="4.4" fill="#e88a6b" opacity=".65"/>
+ <path d="M28 26 Q59 4 90 26 L96 32 Q59 20 22 32Z" fill="#e8a91c"/>
+ <path d="M40 22 Q44 2 59 1 Q75 2 79 22 Q59 14 40 22Z" fill="#f4bc33"/>
+ <path d="M40 22 Q59 14 79 22 L79 27 Q59 19 40 27Z" fill="#8f3a32"/>
+</svg>`;
+
+const PORTRAIT_SVG=`
+<svg viewBox="0 0 92 118" aria-label="Portrait of Mara">
+ <rect width="92" height="118" fill="#22365a"/>
+ <circle cx="70" cy="24" r="15" fill="#f7ecc9" opacity=".9"/>
+ <path d="M0 92 Q30 76 52 88 Q76 100 92 90 L92 118 L0 118Z" fill="#16324f"/>
+ <path d="M14 118 Q18 84 46 80 Q74 84 78 118Z" fill="#e8a91c"/>
+ <path d="M30 86 Q46 96 62 86 L58 74 Q46 82 34 74Z" fill="#8f3a32"/>
+ <circle cx="46" cy="56" r="24" fill="#f0c09a"/>
+ <path d="M22 54 Q24 28 46 27 Q70 28 71 56 Q60 40 46 41 Q31 40 22 54Z" fill="#4a2c1a"/>
+ <path d="M68 46 q13 18 7 44 l-11-5 q5-22 0-36Z" fill="#4a2c1a"/>
+ <circle cx="37" cy="57" r="3" fill="#241608"/><circle cx="55" cy="57" r="3" fill="#241608"/>
+ <path d="M31 50 q6-4 12-1M49 49 q6-3 12 1" stroke="#4a2c1a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+ <path d="M38 70 q8 6 16 0" stroke="#a85a3c" stroke-width="3" fill="none" stroke-linecap="round"/>
+ <circle cx="29" cy="65" r="5" fill="#e88a6b" opacity=".65"/><circle cx="63" cy="65" r="5" fill="#e88a6b" opacity=".65"/>
+ <path d="M12 40 Q46 16 80 40 L87 47 Q46 33 5 47Z" fill="#e8a91c"/>
+ <path d="M26 35 Q31 12 46 11 Q62 12 67 35 Q46 26 26 35Z" fill="#f4bc33"/>
+ <path d="M26 35 Q46 26 67 35 L67 41 Q46 32 26 41Z" fill="#8f3a32"/>
+</svg>`;
+
+const ITEMS={
+ key:{name:'Brass key',icon:`<svg viewBox="0 0 48 48"><circle cx="15" cy="15" r="9" fill="none" stroke="#e8b64d" stroke-width="5"/>
+   <line x1="21" y1="21" x2="40" y2="40" stroke="#e8b64d" stroke-width="6" stroke-linecap="round"/>
+   <line x1="33" y1="33" x2="40" y2="28" stroke="#e8b64d" stroke-width="5" stroke-linecap="round"/>
+   <line x1="38" y1="38" x2="44" y2="33" stroke="#e8b64d" stroke-width="5" stroke-linecap="round"/></svg>`},
+ cloth:{name:'Lens cloth',icon:`<svg viewBox="0 0 48 48"><path d="M8 14 Q24 6 40 14 L40 38 Q24 30 8 38Z" fill="#7fb2dd"/>
+   <path d="M8 22 Q24 14 40 22M8 30 Q24 22 40 30" stroke="#4a7ca8" stroke-width="3" fill="none"/>
+   <path d="M36 8 l1.6 4 4 1.6-4 1.6L36 19l-1.6-3.8-4-1.6 4-1.6Z" fill="#ffe27a"/></svg>`},
+ matches:{name:'Match tin',icon:`<svg viewBox="0 0 48 48"><rect x="7" y="16" width="34" height="24" rx="4" fill="#b03a33"/>
+   <rect x="7" y="16" width="34" height="8" fill="#7a2a26"/>
+   <g stroke="#e8c88a" stroke-width="3.4" stroke-linecap="round"><line x1="17" y1="16" x2="14" y2="5"/>
+   <line x1="25" y1="16" x2="25" y2="4"/><line x1="33" y1="16" x2="36" y2="5"/></g>
+   <g fill="#e0641c"><circle cx="14" cy="5" r="3.4"/><circle cx="25" cy="4" r="3.4"/><circle cx="36" cy="5" r="3.4"/></g></svg>`},
+ oil:{name:'Oil can',icon:`<svg viewBox="0 0 48 48"><rect x="12" y="16" width="24" height="27" rx="5" fill="#b03a33"/>
+   <rect x="20" y="7" width="8" height="10" fill="#7a2a26"/><rect x="18" y="4" width="12" height="5" rx="2" fill="#c9973f"/>
+   <rect x="17" y="24" width="14" height="12" rx="2" fill="#f4ecd8"/>
+   <path d="M24 26 q5 6 0 9 q-5-3 0-9Z" fill="#e0641c"/></svg>`},
+ crank:{name:'Crank handle',icon:`<svg viewBox="0 0 48 48"><circle cx="20" cy="28" r="13" fill="none" stroke="#e8b64d" stroke-width="6"/>
+   <line x1="20" y1="28" x2="36" y2="12" stroke="#e8b64d" stroke-width="6" stroke-linecap="round"/>
+   <circle cx="39" cy="9" r="6" fill="#8a653e"/><circle cx="20" cy="28" r="4.4" fill="#8a653e"/></svg>`}
+};
+
+/* ---------------- game state ---------------- */
+const S={room:'shore',x:46,floorY:93,inv:[],selected:null,verb:'use',score:0,seconds:0,
+ started:false,won:false,sound:true,flags:{},walking:null,dialogueQueue:[],typing:null,fullText:''};
+const F=S.flags;
+function has(id){return S.inv.includes(id)}
+function give(id,points){if(!has(id)){S.inv.push(id);renderInventory();
+  toast('Picked up: '+ITEMS[id].name);sfx('pickup');} if(points)addScore(points);}
+function addScore(n){S.score+=n;$('#score').textContent=S.score;}
+function setObjective(t){$('#objective-text').textContent=t;}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ---------------- audio (WebAudio, generated) ---------------- */
+let AC=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d,type,g,when){if(!S.sound)return;const ac=audio();if(!ac)return;
+  const o=ac.createOscillator(),gn=ac.createGain(),t=ac.currentTime+(when||0);
+  o.type=type||'sine';o.frequency.value=f;gn.gain.setValueAtTime(g||.12,t);
+  gn.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(gn).connect(ac.destination);
+  o.start(t);o.stop(t+d+.02);}
+function noiseBurst(d,g,fc){if(!S.sound)return;const ac=audio();if(!ac)return;
+  const len=ac.sampleRate*d,buf=ac.createBuffer(1,len,ac.sampleRate),ch=buf.getChannelData(0);
+  for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+  const src=ac.createBufferSource();src.buffer=buf;
+  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=fc||600;
+  const gn=ac.createGain();gn.gain.value=g;src.connect(f).connect(gn).connect(ac.destination);src.start();}
+function sfx(kind){
+  if(kind==='click')tone(660,.07,'triangle',.06);
+  else if(kind==='pickup'){tone(880,.12,'sine',.1);tone(1318,.18,'sine',.09,.09);}
+  else if(kind==='unlock'){tone(392,.1,'square',.05);tone(587,.16,'square',.05,.1);}
+  else if(kind==='fail')tone(196,.22,'triangle',.09);
+  else if(kind==='thunder')noiseBurst(1.6,.25,240);
+  else if(kind==='whoosh')noiseBurst(.7,.16,1200);
+  else if(kind==='win'){[523,659,784,1046,1318].forEach((f,i)=>tone(f,.5,'triangle',.11,i*.16));}
+  else if(kind==='step')noiseBurst(.05,.03,900);
+}
+
+/* ---------------- rooms & hotspots ---------------- */
+const ROOMS={
+ shore:{floorY:95,hotspots:[
+  {id:'ship',label:'SS Petrel',x:51,y:55,walkX:51},
+  {id:'cottage-door',label:'Cottage door',x:29.6,y:66,walkX:31},
+  {id:'crates',label:'Supply crates',x:42.8,y:76,walkX:43},
+  {id:'rowboat',label:'Overturned rowboat',x:17.5,y:82,walkX:20},
+  {id:'tidepool',label:'Tide pool',x:55.6,y:88,walkX:55},
+  {id:'lighthouse-door',label:'Lighthouse door',x:82,y:72,walkX:80}]},
+ cottage:{floorY:93,hotspots:[
+  {id:'window',label:'Storm window',x:15.6,y:42,walkX:18},
+  {id:'fireplace',label:'Fireplace',x:35.5,y:66,walkX:37},
+  {id:'logbook',label:'Keeper\u2019s logbook',x:57.7,y:62,walkX:56},
+  {id:'cabinet',label:'Supply cabinet',x:80.9,y:48,walkX:76},
+  {id:'shore-door',label:'Door to shore',x:94.4,y:60,walkX:90}]},
+ lamp:{floorY:93,hotspots:[
+  {id:'ship-window',label:'Ship through window',x:15.3,y:58,walkX:20},
+  {id:'lens',label:'Great lens',x:50,y:40,walkX:42},
+  {id:'burner',label:'Oil burner',x:50,y:65,walkX:47},
+  {id:'reservoir',label:'Oil reservoir',x:46.5,y:72,walkX:43},
+  {id:'crank-socket',label:'Crank socket',x:56.7,y:74,walkX:58},
+  {id:'signal-lever',label:'Signal lever',x:68.7,y:66,walkX:67},
+  {id:'stairs-down',label:'Stairs down',x:96.5,y:62,walkX:91}]}
+};
+const DONE={
+ 'tidepool':()=>F.keyTaken,'crates':()=>F.clothTaken,'rowboat':()=>F.matchesTaken,
+ 'cabinet':()=>F.cabinetLooted,'lens':()=>F.lensClean||F.lampLit,
+ 'reservoir':()=>F.oilFilled,'crank-socket':()=>F.crankInstalled,
+ 'burner':()=>F.lampLit,'signal-lever':()=>S.won,'logbook':()=>F.logRead
+};
+
+/* ---------------- dialogue ---------------- */
+function say(text){S.dialogueQueue=[text];showNextLine();}
+function sayLines(lines){S.dialogueQueue=lines.slice();showNextLine();}
+function showNextLine(){
+  const text=S.dialogueQueue.shift();if(text===undefined)return;
+  S.fullText=text;const el=$('#dlg-text');
+  clearInterval(S.typing);
+  if(document.body.classList.contains('shot')){el.textContent=text;return;}
+  el.textContent='';let i=0;
+  S.typing=setInterval(()=>{i++;el.textContent=text.slice(0,i);
+    if(i>=text.length)clearInterval(S.typing);},13);
+}
+$('#dialogue').addEventListener('click',()=>{
+  const el=$('#dlg-text');
+  if(el.textContent.length<S.fullText.length){clearInterval(S.typing);el.textContent=S.fullText;}
+  else if(S.dialogueQueue.length)showNextLine();
+});
+
+/* ---------------- movement & rooms ---------------- */
+function placeMara(){const m=$('#mara');m.style.left=S.x+'%';
+  m.style.top=ROOMS[S.room].floorY+'%';}
+function walkTo(targetX,cb){
+  targetX=Math.max(5,Math.min(95,targetX));
+  const m=$('#mara');m.classList.toggle('flip',targetX<S.x-0.5);
+  m.classList.add('walking');
+  if(S.walking)cancelAnimationFrame(S.walking);
+  let last=performance.now(),stepT=0;
+  const step=now=>{
+    const dt=Math.min(50,now-last)/1000;last=now;
+    const dx=targetX-S.x,move=30*dt;
+    if(Math.abs(dx)<=move){S.x=targetX;placeMara();m.classList.remove('walking');
+      S.walking=null;if(cb)cb();return;}
+    S.x+=Math.sign(dx)*move;placeMara();
+    stepT+=dt;if(stepT>.34){stepT=0;sfx('step');}
+    S.walking=requestAnimationFrame(step);
+  };
+  S.walking=requestAnimationFrame(step);
+}
+function goRoom(room,x,line){
+  S.room=room;S.x=x;
+  document.querySelectorAll('.scene').forEach(el=>el.classList.remove('active'));
+  $('#scene-'+room).classList.add('active');
+  placeMara();renderHotspots();refreshSceneStates();
+  if(line)say(line);
+}
+function refreshSceneStates(){
+  const set=(id,op)=>{const el=document.getElementById(id);if(el)el.setAttribute('opacity',op);};
+  set('key-glint',F.keyTaken?0:1);
+  set('cabinet-closed',F.cabinetOpen?0:1);
+  set('cabinet-open',F.cabinetOpen?1:0);
+  set('cab-oil',F.oilTaken?0:1);set('cab-crank',F.crankTaken?0:1);
+  set('lens-dirt',F.lensClean?0:.85);
+  set('oil-level',F.oilFilled?1:0);
+  set('crank-installed',F.crankInstalled?1:0);
+  set('crank-socket',F.crankInstalled?0:1);
+  set('beam-group',F.lampLit?1:0);
+  set('lens-glow',F.lampLit?1:0);
+  const lensPath=document.querySelector('#lens-body path');
+  if(lensPath)lensPath.setAttribute('fill',F.lampLit?'url(#l-lit)':'url(#l-lens)');
+  const flame=document.getElementById('flame-core');
+  if(flame){flame.setAttribute('fill',F.lampLit?'#fffbe8':'#33507a');
+    flame.setAttribute('opacity',F.lampLit?1:.9);}
+}
+function renderHotspots(){
+  const wrap=$('#hotspots');wrap.innerHTML='';
+  ROOMS[S.room].hotspots.forEach(h=>{
+    const b=document.createElement('button');
+    b.className='hotspot'+(DONE[h.id]&&DONE[h.id]()?' done':'');
+    b.style.left=h.x+'%';b.style.top=h.y+'%';
+    b.innerHTML='<span class="dot"></span><span class="chip">'+h.label+'</span>';
+    b.title=h.label;
+    b.addEventListener('click',ev=>{ev.stopPropagation();onHotspot(h,false);});
+    b.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();onHotspot(h,true);});
+    wrap.appendChild(b);
+  });
+}
+function onHotspot(h,examine){
+  if(!S.started||S.won)return;
+  audio();
+  if(examine||S.verb==='look'){sfx('click');examineHotspot(h.id);return;}
+  sfx('click');
+  walkTo(h.walkX,()=>useHotspot(h.id));
+}
+$('#stage').addEventListener('click',ev=>{
+  if(!S.started||S.won)return;
+  if(ev.target.closest('.hotspot')||ev.target.closest('.overlay'))return;
+  const r=$('#stage').getBoundingClientRect();
+  walkTo((ev.clientX-r.left)/r.width*100);
+});
+
+/* ---------------- inventory UI ---------------- */
+function renderInventory(){
+  const inv=$('#inventory');inv.innerHTML='';
+  for(let i=0;i<5;i++){
+    const id=S.inv[i],d=document.createElement('button');
+    if(id){d.className='slot filled'+(S.selected===id?' selected':'');
+      d.innerHTML=ITEMS[id].icon+'<span class="nm">'+ITEMS[id].name+'</span>';
+      d.title=ITEMS[id].name+' — click to select, then click a hotspot';
+      d.addEventListener('click',()=>{audio();sfx('click');
+        S.selected=(S.selected===id?null:id);renderInventory();
+        if(S.selected)say(ITEMS[id].name+' in hand. Now — where does it belong?');});
+    }else{d.className='slot empty';d.innerHTML='<span class="nm">·</span>';d.disabled=true;}
+    inv.appendChild(d);
+  }
+  $('#inv-hint').textContent=S.selected?('using: '+ITEMS[S.selected].name):'click item, then hotspot';
+}
+function setVerb(v){S.verb=v;
+  $('#verb-use').classList.toggle('on',v==='use');
+  $('#verb-look').classList.toggle('on',v==='look');}
+$('#verb-use').addEventListener('click',()=>setVerb('use'));
+$('#verb-look').addEventListener('click',()=>setVerb('look'));
+
+/* ---------------- examine text ---------------- */
+const LOOK={
+ 'ship':'The SS Petrel, mail ship out of Port Sable. Her lights are swinging toward the reef — she thinks the channel is here. Without my lamp, she\u2019ll learn otherwise on the rocks.',
+ 'cottage-door':'Home. Kettle, logbook, and the supply cabinet — everything a keeper needs, if the cabinet key hasn\u2019t wandered off again.',
+ 'crates':'Supply crates from Tuesday\u2019s boat. Salt pork, lamp wicks, and — wrapped in oilskin so the damp can\u2019t touch it — my good lens cloth.',
+ 'rowboat':'The old rowboat, upside down against the storm. I keep a tin of matches under her thwart for exactly nights like this. Well. Almost exactly.',
+ 'tidepool':'A tide pool, black as ink — and something brass is glinting at the bottom. The cabinet key! It must have slipped from my belt at low tide.',
+ 'lighthouse-door':'The tower door. Sixty-one steps to the lamp room. I count them every night; tonight I\u2019ll count them faster.',
+ 'window':'Rain needling the glass, and out there the Petrel\u2019s lights, closer than they should be. No time for watching, Mara.',
+ 'fireplace':'A good fire, banked for the night. The kettle\u2019s singing. If only the lamp upstairs were half as cooperative.',
+ 'logbook':'The keeper\u2019s log, in my own hand: \u201CLens filmed with salt again. Oil + spare crank in cabinet. Signal lever only answers a lit lamp.\u201D Past Mara, you prophet.',
+ 'cabinet':'The supply cabinet, glass-fronted and padlocked. Through the glass: a red oil can and the spare winding crank. Both exactly where they should be — behind a lock.',
+ 'shore-door':'Back out into the teeth of it. The shore, the tower, and one very patient ship.',
+ 'ship-window':'Through the streaming glass: the Petrel, her bow wave white even in the dark. She\u2019s perhaps fifteen minutes from the reef.',
+ 'lens':'The great Fresnel lens — a cathedral of glass. But salt spray has filmed every prism. Lit like this, she\u2019d glow like a candle in fog. She needs her cloth.',
+ 'burner':'The oil burner at the lens\u2019s heart, wick trimmed and waiting. It wants oil below, a clean lens around, a wound crank — and one brave match.',
+ 'reservoir':'The brass oil reservoir. I tap it: hollow as a drum. Bone dry — that\u2019s why she died. She wants the red can from the cabinet.',
+ 'crank-socket':'The winding socket, empty. The clockwork that turns the beam lost its crank last spring; the spare lives in the cottage cabinet.',
+ 'signal-lever':'The signal lever. Pull it with the lamp lit and the beam sweeps the reef in the warning pattern every captain knows. Pull it dark, and it just clunks.',
+ 'stairs-down':'Sixty-one steps down to the shore. My knees have opinions about this staircase.'
+};
+function examineHotspot(id){say(LOOK[id]||'Nothing special.');}
+
+/* ---------------- use logic ---------------- */
+const COMBOS={'cabinet':'key','lens':'cloth','reservoir':'oil','crank-socket':'crank','burner':'matches'};
+function useHotspot(id){
+  if(S.selected){
+    if(COMBOS[id]===S.selected){S.selected=null;renderInventory();}
+    else{say('The '+ITEMS[S.selected].name.toLowerCase()+' won\u2019t help there. Think, Mara.');
+      sfx('fail');return;}
+  }
+  const fn=USE[id];if(fn)fn();
+  renderHotspots();refreshSceneStates();
+}
+const USE={
+ 'ship':()=>say('Ahoy won\u2019t carry through this wind. The only voice she\u2019ll hear is the lamp. Light it, Mara.'),
+ 'cottage-door':()=>goRoom('cottage',88,'Warmth, woodsmoke, and a ticking clock. Right — the cabinet first.'),
+ 'lighthouse-door':()=>goRoom('lamp',90,'Sixty-one steps, counted at a run. The lamp room smells of cold brass and salt.'),
+ 'shore-door':()=>goRoom('shore',33,'Back into the rain. The Petrel\u2019s lights are closer. Hurry, Mara.'),
+ 'stairs-down':()=>goRoom('shore',79,'Down, down, down — knees complaining all the way.'),
+ 'tidepool':()=>{
+   if(F.keyTaken){say('Just my reflection, looking worried. Fair enough.');return;}
+   F.keyTaken=true;give('key',50);
+   sayLines(['Got it — the brass cabinet key, cold as a coin from a drowned pocket.',
+     'Right. Cottage, cabinet, oil and crank. Then up the tower.']);},
+ 'crates':()=>{
+   if(F.clothTaken){say('Salt pork and spare wicks. Dinner can wait; the Petrel can\u2019t.');return;}
+   F.clothTaken=true;give('cloth',50);
+   say('The lens cloth, dry in its oilskin. One salt-filmed lens is about to regret everything.');},
+ 'rowboat':()=>{
+   if(F.matchesTaken){say('Under the thwart: rope, a bailer, and three very judgmental limpets.');return;}
+   F.matchesTaken=true;give('matches',50);
+   say('The match tin — and dry inside, praise be. A lamp without a flame is just expensive glass.');},
+ 'window':()=>say(LOOK['window']),
+ 'fireplace':()=>say('I warm my hands for exactly four seconds. Luxury. Now — the cabinet.'),
+ 'logbook':()=>{
+   if(!F.logRead){F.logRead=true;addScore(25);}
+   sayLines(['\u201C…lens filmed with salt. Oil and spare crank locked in cabinet. Key on belt, as always.\u201D',
+     'Past Mara, the key was NOT on my belt. Still — clean lens, fill reservoir, fit crank, light burner, pull signal. In that order.']);},
+ 'cabinet':()=>{
+   if(!F.cabinetOpen){
+     if(!has('key')){sfx('fail');
+       say('Padlocked. The oil can and crank stare at me through the glass like exhibits. I need that brass key — where did I last have it? The shore, at low tide…');return;}
+     F.cabinetOpen=true;addScore(100);sfx('unlock');
+     say('The key turns like it never left. Open, you beautiful cupboard.');return;}
+   if(!F.cabinetLooted){
+     F.cabinetLooted=true;F.oilTaken=true;F.crankTaken=true;
+     give('oil',50);give('crank',50);
+     setObjective('Climb the lighthouse: clean the lens, fill the reservoir, fit the crank, light the burner.');
+     sayLines(['Lamp oil — full to the brim. And the spare winding crank, heavy as a promise.',
+       'That\u2019s everything. Tower. Now. Sixty-one steps.']);return;}
+   say('Jars, twine, and a tin of something labelled only \u201CDO NOT\u201D. I choose not to.');},
+ 'ship-window':()=>say(LOOK['ship-window']),
+ 'lens':()=>{
+   if(F.lampLit){say('She burns like a small, well-behaved sun. Beautiful. Now signal the ship!');return;}
+   if(F.lensClean){say('Clean enough to see my own worried face in every prism.');return;}
+   if(!has('cloth')){sfx('fail');
+     say('Salt film on every prism. My sleeve would only smear it. The good lens cloth is in the supply crates on the shore.');return;}
+   F.lensClean=true;addScore(100);sfx('whoosh');
+   say('Round and round, prism by prism, until the glass sings clear. There she is — the cathedral, washed.');},
+ 'reservoir':()=>{
+   if(F.oilFilled){say('Full and gleaming. She won\u2019t die of thirst tonight.');return;}
+   if(!has('oil')){sfx('fail');
+     say('Bone dry. The red oil can is in the cottage cabinet — behind a padlock, naturally.');return;}
+   F.oilFilled=true;addScore(100);sfx('whoosh');
+   say('Glug, glug, glug — the reservoir drinks deep. Careful, Mara, not a drop wasted.');},
+ 'crank-socket':()=>{
+   if(!F.crankInstalled){
+     if(!has('crank')){sfx('fail');
+       say('An empty socket where the winding crank should be. The spare is locked in the cottage cabinet.');return;}
+     F.crankInstalled=true;addScore(100);sfx('unlock');
+     say('The crank seats with a satisfying clunk. Now wind her clockwork up.');return;}
+   if(F.lampLit){say('The beam turns, steady as a heartbeat. Signal lever, Mara — signal!');return;}
+   if(!F.wound){F.wound=true;addScore(25);sfx('whoosh');
+     say('Winding… winding… the great weights rise. The beam will turn the moment she\u2019s lit.');return;}
+   say('Wound tight and ready. She only wants a flame now.');},
+ 'burner':()=>{
+   if(F.lampLit){say('Burning bright and steady. The signal lever, Mara — pull it!');return;}
+   if(!has('matches')){sfx('fail');
+     say('A trimmed wick and no way to light it. The match tin lives under the rowboat on the shore.');return;}
+   if(!F.oilFilled){sfx('fail');
+     say('Strike a match over a dry wick and I\u2019d just burn my fingers. Fill the reservoir first.');return;}
+   if(!F.lensClean){sfx('fail');
+     say('Lit behind salt film, she\u2019d be a candle in fog — the Petrel would never read her. Clean the lens first.');return;}
+   if(!F.crankInstalled){sfx('fail');
+     say('A still beam is just a porch light. Fit the crank so she can sweep the reef.');return;}
+   if(!F.wound){sfx('fail');
+     say('Crank\u2019s fitted but not wound. Wind her up, then we burn.');return;}
+   F.lampLit=true;addScore(200);sfx('whoosh');
+   setObjective('Pull the SIGNAL LEVER — warn the Petrel off the reef!');
+   sayLines(['One match. Steady hands. The wick catches — and the whole tower exhales light!',
+     'She\u2019s lit! Now the signal lever — sweep the reef, warn her off!']);},
+ 'signal-lever':()=>{
+   if(!F.lampLit){sfx('fail');
+     say('Clunk. A dark lamp signals nothing but my own optimism. Light her first.');return;}
+   winGame();}
+};
+function hintText(){
+  if(S.won)return 'The Petrel is safe. Tea, Mara. You\u2019ve earned tea.';
+  if(F.lampLit)return 'Pull the SIGNAL LEVER in the lamp room — that sweeps the beam across the reef.';
+  if(!F.keyTaken)return 'Something brass glints in the tide pool on the shore. Start there.';
+  if(!F.cabinetOpen)return 'The brass key opens the supply cabinet in the cottage.';
+  if(!F.cabinetLooted)return 'Open cabinet, take the oil can and the winding crank.';
+  if(!F.clothTaken)return 'The lens cloth is wrapped in oilskin in the supply crates on the shore.';
+  if(!F.matchesTaken)return 'The match tin is under the overturned rowboat on the shore.';
+  if(!F.lensClean)return 'Up in the lamp room: clean the great lens with the lens cloth.';
+  if(!F.oilFilled)return 'Fill the brass reservoir with the oil can.';
+  if(!F.crankInstalled)return 'Fit the crank handle into the crank socket.';
+  if(!F.wound)return 'Wind the crank — click the crank again.';
+  return 'Strike a match at the oil burner. Steady hands.';
+}
+$('#hint-btn').addEventListener('click',()=>{audio();sfx('click');say('💡 '+hintText());});
+
+/* ---------------- win, timer, ambience ---------------- */
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function winGame(){
+  S.won=true;addScore(150);
+  const bonus=Math.max(0,300-S.seconds);addScore(Math.floor(bonus/3));
+  sfx('win');
+  goRoom('shore',20,'The beam sweeps the reef in the warning pattern — and out in the dark, the Petrel\u2019s horn answers. Two long blasts. She\u2019s turning!');
+  setObjective('The Petrel is safe. Gullrock shines again.');
+  setTimeout(()=>{
+    $('#win-score').textContent=S.score;
+    $('#win-time').textContent=fmt(S.seconds);
+    $('#win-rank').textContent=S.score>=900?'Master Keeper':S.score>=750?'Keeper':'Assistant Keeper';
+    $('#win-overlay').classList.remove('hidden');
+  },document.body.classList.contains('shot')?0:1600);
+}
+setInterval(()=>{if(S.started&&!S.won&&!document.body.classList.contains('shot')){
+  S.seconds++;$('#timer').textContent=fmt(S.seconds);}},1000);
+(function lightning(){
+  setTimeout(()=>{
+    if(S.started&&S.room!=='cottage'&&!document.body.classList.contains('shot')){
+      const f=$('#flash');f.style.transition='none';f.style.opacity=.55;
+      setTimeout(()=>{f.style.transition='opacity .7s';f.style.opacity=0;},70);
+      setTimeout(()=>sfx('thunder'),500+Math.random()*900);
+    }
+    lightning();
+  },9000+Math.random()*14000);
+})();
+$('#sound-btn').addEventListener('click',e=>{
+  S.sound=!S.sound;e.currentTarget.classList.toggle('on',S.sound);
+  e.currentTarget.textContent=S.sound?'🔊':'🔇';if(S.sound)sfx('click');});
+$('#restart-btn').addEventListener('click',()=>{location.hash='';location.reload();});
+$('#again-btn').addEventListener('click',()=>{location.hash='';location.reload();});
+document.addEventListener('keydown',e=>{
+  if(!S.started)return;
+  const k=e.key.toLowerCase();
+  if(k==='h')$('#hint-btn').click();
+  else if(k==='l')setVerb(S.verb==='look'?'use':'look');
+  else if(k>='1'&&k<='5'){const id=S.inv[Number(k)-1];
+    if(id){S.selected=(S.selected===id?null:id);renderInventory();}}
+  else if(k===' '||k==='enter')$('#dialogue').click();
+});
+
+/* ---------------- boot & screenshot states ---------------- */
+$('#scene-shore').innerHTML=SHORE_SVG;
+$('#scene-cottage').innerHTML=COTTAGE_SVG;
+$('#scene-lamp').innerHTML=LAMP_SVG;
+$('#mara .bob').innerHTML=MARA_SVG;
+$('#portrait').innerHTML=PORTRAIT_SVG;
+renderInventory();placeMara();renderHotspots();refreshSceneStates();
+say('Storm. Midnight. And the great lamp of Gullrock has just gone dark…');
+
+$('#start-btn').addEventListener('click',()=>{
+  audio();sfx('thunder');
+  $('#title-overlay').classList.add('hidden');
+  S.started=true;
+  sayLines(['The lamp\u2019s out — and the mail ship Petrel is steering straight for the reef.',
+    'Think, Mara. Cabinet key, lens cloth, matches, oil, crank. Everything a keeper needs is somewhere on this rock. Move!']);
+});
+
+function shotSetup(n){
+  document.body.classList.add('shot');
+  $('#title-overlay').classList.add('hidden');
+  S.started=true;S.sound=false;
+  if(n===1){
+    F.keyTaken=true;F.clothTaken=true;S.inv=['key','cloth'];S.score=100;S.seconds=192;
+    goRoom('shore',50);
+    say('The lamp\u2019s out and the Petrel is coming straight for the reef. Key and cloth in hand — now oil, a crank, and a flame. Move, Mara.');
+  }else if(n===2){
+    F.keyTaken=true;F.clothTaken=true;F.matchesTaken=true;F.cabinetOpen=true;F.logRead=true;
+    S.inv=['key','cloth','matches'];S.score=275;S.seconds=318;
+    goRoom('cottage',66);
+    say('There you are — lamp oil and the winding crank, labelled by the keeper before me. Bless him. Tower next: sixty-one steps.');
+  }else if(n===3){
+    F.keyTaken=true;F.clothTaken=true;F.matchesTaken=true;F.cabinetOpen=true;F.cabinetLooted=true;
+    F.oilTaken=true;F.crankTaken=true;F.lensClean=true;F.oilFilled=true;
+    F.crankInstalled=true;F.wound=true;
+    S.inv=['key','cloth','matches','oil','crank'];S.score=625;S.seconds=431;
+    setObjective('Light the oil burner — one match, steady hands.');
+    goRoom('lamp',36);
+    say('Lens clean, reservoir full, crank wound tight. One match, Mara. Steady hands — the Petrel is counting on them.');
+  }else if(n===4){
+    F.keyTaken=true;F.clothTaken=true;F.matchesTaken=true;F.cabinetOpen=true;F.cabinetLooted=true;
+    F.oilTaken=true;F.crankTaken=true;F.lensClean=true;F.oilFilled=true;
+    F.crankInstalled=true;F.wound=true;F.lampLit=true;
+    S.inv=['key','cloth','matches','oil','crank'];S.score=925;S.seconds=527;
+    goRoom('shore',20);
+    say('The beam sweeps the reef — and the Petrel\u2019s horn answers. Two long blasts. She\u2019s turning away!');
+    setObjective('The Petrel is safe. Gullrock shines again.');
+    $('#win-score').textContent='925';$('#win-time').textContent='08:47';
+    $('#win-rank').textContent='Master Keeper';
+    $('#win-overlay').classList.remove('hidden');
+  }
+  $('#score').textContent=S.score;$('#timer').textContent=fmt(S.seconds);
+  renderInventory();renderHotspots();refreshSceneStates();
+}
+const shotMatch=location.hash.match(/^#shot([1-4])$/);
+if(shotMatch)shotSetup(Number(shotMatch[1]));
+</script>
+</body>
+</html>
